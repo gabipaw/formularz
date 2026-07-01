@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rejestracja — Gabriel Pawłowski</title>
+  <style>
+    :root {
+      --brand: #4f46e5;
+      --brand-dark: #3730a3;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --err: #dc2626;
+      --ok: #16a34a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--ink);
+      background: linear-gradient(135deg, #eef2ff 0%, #f8fafc 50%, #ecfeff 100%);
+    }
+    .card {
+      width: 100%;
+      max-width: 26rem;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 1.5rem;
+      padding: 2.25rem 2rem;
+      box-shadow: 0 20px 45px -20px rgba(79, 70, 229, 0.35);
+    }
+    h1 { font-size: 1.5rem; letter-spacing: -0.01em; }
+    .sub { color: var(--muted); font-size: 0.92rem; margin: 0.35rem 0 1.5rem; }
+
+    .field { margin-bottom: 1.15rem; }
+    label { display: block; font-size: 0.9rem; font-weight: 600; margin-bottom: 0.4rem; }
+    input {
+      width: 100%;
+      padding: 0.7rem 0.9rem;
+      font-size: 1rem;
+      border: 1px solid var(--line);
+      border-radius: 0.75rem;
+      outline: none;
+      transition: border 0.15s, box-shadow 0.15s;
+    }
+    input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px #e0e7ff; }
+    .field.invalid input { border-color: var(--err); }
+    .field.invalid input:focus { box-shadow: 0 0 0 3px #fee2e2; }
+
+    .msg { font-size: 0.82rem; margin-top: 0.35rem; min-height: 1.05rem; color: var(--err); }
+
+    /* wskaźnik siły hasła */
+    .strength { margin-top: 0.5rem; }
+    .bar { height: 6px; background: #eef2ff; border-radius: 999px; overflow: hidden; }
+    .bar > span { display: block; height: 100%; width: 0; transition: width 0.2s, background 0.2s; }
+    .strength-label { font-size: 0.78rem; margin-top: 0.25rem; color: var(--muted); min-height: 1rem; }
+    .s-weak   > span { width: 33%;  background: #ef4444; }
+    .s-medium > span { width: 66%;  background: #f59e0b; }
+    .s-strong > span { width: 100%; background: var(--ok); }
+
+    button {
+      width: 100%;
+      margin-top: 0.5rem;
+      padding: 0.85rem 1rem;
+      font-size: 1rem;
+      font-weight: 700;
+      color: #fff;
+      background: linear-gradient(135deg, var(--brand), var(--brand-dark));
+      border: none;
+      border-radius: 0.85rem;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .success {
+      text-align: center;
+      padding: 1rem 0;
+    }
+    .success .tick {
+      width: 64px; height: 64px; margin: 0 auto 1rem;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 2rem; color: #fff; border-radius: 999px;
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+    }
+    .success h2 { font-size: 1.35rem; }
+    .success p { color: var(--muted); margin-top: 0.4rem; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <form id="form" novalidate>
+      <h1>Utwórz konto</h1>
+      <p class="sub">Rejestracja z walidacją na żywo.</p>
+
+      <div class="field" id="f-email">
+        <label for="email">E-mail</label>
+        <input id="email" type="email" autocomplete="email" placeholder="ty@przyklad.pl" />
+        <div class="msg" data-testid="err-email" id="err-email"></div>
+      </div>
+
+      <div class="field" id="f-password">
+        <label for="password">Hasło</label>
+        <input id="password" type="password" autocomplete="new-password" placeholder="min. 8 znaków" />
+        <div class="strength" aria-hidden="true">
+          <div class="bar" id="bar"><span></span></div>
+          <div class="strength-label" data-testid="strength" id="strength"></div>
+        </div>
+        <div class="msg" data-testid="err-password" id="err-password"></div>
+      </div>
+
+      <div class="field" id="f-confirm">
+        <label for="confirm">Powtórz hasło</label>
+        <input id="confirm" type="password" autocomplete="new-password" placeholder="powtórz hasło" />
+        <div class="msg" data-testid="err-confirm" id="err-confirm"></div>
+      </div>
+
+      <button type="submit" id="submit" data-testid="submit" disabled>Zarejestruj</button>
+    </form>
+
+    <div class="success" id="success" data-testid="success" hidden>
+      <div class="tick">✓</div>
+      <h2>Konto utworzone</h2>
+      <p>Rejestracja zakończona pomyślnie.</p>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const form = document.getElementById("form");
+      const email = document.getElementById("email");
+      const password = document.getElementById("password");
+      const confirm = document.getElementById("confirm");
+      const submit = document.getElementById("submit");
+      const success = document.getElementById("success");
+      const bar = document.getElementById("bar");
+      const strengthLabel = document.getElementById("strength");
+
+      const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+      function setError(fieldId, msgId, message) {
+        document.getElementById(fieldId).classList.toggle("invalid", !!message);
+        document.getElementById(msgId).textContent = message || "";
+      }
+
+      function validateEmail() {
+        const v = email.value.trim();
+        if (!v) return "E-mail jest wymagany.";
+        if (!EMAIL_RE.test(v)) return "Podaj poprawny adres e-mail.";
+        return "";
+      }
+      function validatePassword() {
+        const v = password.value;
+        if (!v) return "Hasło jest wymagane.";
+        if (v.length < 8) return "Hasło musi mieć min. 8 znaków.";
+        return "";
+      }
+      function validateConfirm() {
+        if (!confirm.value) return "Powtórz hasło.";
+        if (confirm.value !== password.value) return "Hasła nie są identyczne.";
+        return "";
+      }
+
+      // siła hasła: długość + różnorodność znaków
+      function strength(v) {
+        if (!v) return { cls: "", label: "" };
+        let score = 0;
+        if (v.length >= 8) score++;
+        if (v.length >= 12) score++;
+        if (/[a-z]/.test(v) && /[A-Z]/.test(v)) score++;
+        if (/\d/.test(v)) score++;
+        if (/[^A-Za-z0-9]/.test(v)) score++;
+        if (score <= 2) return { cls: "s-weak", label: "Siła hasła: słabe" };
+        if (score === 3) return { cls: "s-medium", label: "Siła hasła: średnie" };
+        return { cls: "s-strong", label: "Siła hasła: mocne" };
+      }
+
+      function updateStrength() {
+        const s = strength(password.value);
+        bar.className = "bar " + s.cls;
+        strengthLabel.textContent = s.label;
+      }
+
+      function validateAll(showMessages) {
+        const eE = validateEmail();
+        const eP = validatePassword();
+        const eC = validateConfirm();
+        if (showMessages) {
+          setError("f-email", "err-email", eE);
+          setError("f-password", "err-password", eP);
+          setError("f-confirm", "err-confirm", eC);
+        }
+        const valid = !eE && !eP && !eC;
+        submit.disabled = !valid;
+        return valid;
+      }
+
+      // walidacja na żywo przy każdej zmianie pola
+      email.addEventListener("input", function () {
+        setError("f-email", "err-email", validateEmail());
+        validateAll(false);
+      });
+      password.addEventListener("input", function () {
+        setError("f-password", "err-password", validatePassword());
+        // jeśli powtórzenie już wpisane, odśwież jego komunikat
+        if (confirm.value) setError("f-confirm", "err-confirm", validateConfirm());
+        updateStrength();
+        validateAll(false);
+      });
+      confirm.addEventListener("input", function () {
+        setError("f-confirm", "err-confirm", validateConfirm());
+        validateAll(false);
+      });
+
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        if (!validateAll(true)) return;
+        form.hidden = true;
+        success.hidden = false;
+      });
+
+      validateAll(false); // start: przycisk zablokowany
+    })();
+  </script>
+</body>
+</html>
